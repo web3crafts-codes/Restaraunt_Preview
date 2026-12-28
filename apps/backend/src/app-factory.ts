@@ -106,8 +106,9 @@ export async function createConfiguredApp(): Promise<NestExpressApplication> {
   app.useStaticAssets(uploadsDir(), { prefix: '/api/uploads/' });
 
   if (
-    process.env.NODE_ENV !== 'production' ||
-    process.env.ENABLE_SWAGGER === 'true'
+    process.env.VERCEL !== '1' &&
+    (process.env.NODE_ENV !== 'production' ||
+      process.env.ENABLE_SWAGGER === 'true')
   ) {
     const config = new DocumentBuilder()
       .setTitle('OrderRestro API')

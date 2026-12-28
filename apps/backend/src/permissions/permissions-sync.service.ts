@@ -52,6 +52,7 @@ export class PermissionsSyncService implements OnModuleInit {
   constructor(private readonly prisma: PrismaService) {}
 
   async onModuleInit() {
+    if (process.env.VERCEL === '1') return;
     await this.sync();
   }
 

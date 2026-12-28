@@ -100,6 +100,7 @@ export class SyncService implements OnModuleInit, OnModuleDestroy {
   constructor(private readonly prisma: PrismaService) {}
 
   async onModuleInit() {
+    if (process.env.VERCEL === '1') return;
     await this.prisma.$queryRawUnsafe('SELECT sync_install_triggers()');
     const envKey = process.env.SYNC_API_KEY?.trim();
     if (envKey) {

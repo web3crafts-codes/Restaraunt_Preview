@@ -48,6 +48,7 @@ export class PaymentGatewaysService implements OnModuleInit {
 
   /** Refresh built-in catalog rows from catalog-data.ts. Never touches `active` after first insert. */
   async onModuleInit() {
+    if (process.env.VERCEL === '1') return;
     try {
       for (const e of BUILTIN_CATALOG) {
         const data = {
