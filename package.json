@@ -29,6 +29,7 @@
     "build-windows-msix": "pwsh -NoProfile -File windows/msix/build-windows-msix.ps1 && pwsh -NoProfile -File windows/msix/validate-msix.ps1"
   },
   "devDependencies": {
+    "next": "16.5.3",
     "turbo": "^2.11.17",
     "typescript": "^5.9.3"
   },
