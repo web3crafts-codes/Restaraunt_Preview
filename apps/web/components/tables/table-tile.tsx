@@ -1,0 +1,143 @@
+"use client";
+
+import { useStaffFormat } from "@/hooks/use-staff-format";
+import { useI18n } from "@/lib/i18n/context";
+import type { TableStatusDto } from "@nodedr-restaurant/types";
+import { ClipboardList, History, Merge, Plus, QrCode, Receipt } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { useUpdateTableStatus, type RestaurantTable } from "@/hooks/use-tables";
+import { hasPermission, useCurrentUser } from "@/hooks/use-auth";
+import { ApiError } from "@/lib/api";
+import { toast } from "@/lib/toast";
+import { cn } from "@/lib/utils";
+import { BillTableDialog } from "./bill-table-dialog";
+import { MergeTableDialog } from "./merge-table-dialog";
+import { TableQrDialog } from "./table-qr-dialog";
+import { TableHistoryDialog } from "./table-history-dialog";
+import { STATUS_LABEL, TableVisual } from "./table-visual";
+
+export function TableTile({
+  table,
+  allTables,
+  branchId,
+  style,
+}: {
+  table: RestaurantTable;
+  allTables: RestaurantTable[];
+  branchId: string | null;
+  style?: React.CSSProperties;
+}) {
+  const fmt = useStaffFormat();
+  const { t } = useI18n();
+  // A guest asked to pay this table's bill from the QR page: show the waiting
+  // table and the method they picked, so the cashier knows where to go.
+  const paymentRequest = table.paymentRequest ?? null;
+  const paymentLabel = paymentRequest
+    ? paymentRequest.method === "CARD"
+      ? t("order.payCard")
+      : paymentRequest.method === "MPESA"
+        ? t("order.payMpesa")
+        : paymentRequest.method === "CASH"
+          ? t("order.payCash")
+          : t("order.billRequested")
+    : "";
+  const router = useRouter();
+  const updateStatus = useUpdateTableStatus(branchId);
+  const changeStatus = (status: TableStatusDto) =>
+    void updateStatus.mutateAsync({ id: table.id, status }).catch((e: unknown) =>
+      toast.error(e instanceof ApiError ? e.message : t("Could not update the table. Check the connection and try again.")),
+    );
+  const [qrOpen, setQrOpen] = useState(false);
+  const [mergeOpen, setMergeOpen] = useState(false);
+  const [billOpen, setBillOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const { data: me } = useCurrentUser();
+  const canViewOrders = hasPermission(me?.user, "orders.create");
+
+  return (
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          style={style}
+          className={cn(
+            "absolute block rounded-[2rem] transition-transform hover:scale-[1.03] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
+            paymentRequest && "ring-2 ring-primary",
+          )}
+        >
+          <TableVisual table={table} />
+          {paymentRequest && (
+            <span className="absolute -right-1.5 -top-1.5 z-10 flex h-5 items-center gap-1 rounded-full border border-border bg-primary px-1.5 text-[10px] font-semibold text-primary-foreground shadow-sm">
+              <Receipt className="h-3 w-3" aria-hidden />
+              {paymentLabel}
+            </span>
+          )}
+          {paymentRequest && <span className="sr-only">{t("order.billRequested")}</span>}
+        </DropdownMenuTrigger>
+        <DropdownMenuContent>
+          <div className="px-2 py-1.5 text-xs font-medium text-muted-foreground">{t("{value} · {capacity} guests", { value: fmt.label(STATUS_LABEL[table.status]), capacity: table.capacity })}</div>
+          {(Object.keys(STATUS_LABEL) as TableStatusDto[]).map((status) => (
+            <DropdownMenuItem
+              key={status}
+              disabled={status === table.status}
+              onClick={() => changeStatus(status)}
+            >
+              {fmt.label(STATUS_LABEL[status])}
+            </DropdownMenuItem>
+          ))}
+          <DropdownMenuSeparator />
+          <DropdownMenuItem onClick={() => setQrOpen(true)}>
+            <QrCode className="h-4 w-4" />
+            {t("View QR code")}
+          </DropdownMenuItem>
+          {canViewOrders && (
+            <DropdownMenuItem onClick={() => setHistoryOpen(true)}>
+              <History className="h-4 w-4" />
+              {t("Order history")}
+            </DropdownMenuItem>
+          )}
+          {(table.status === "AVAILABLE" || table.status === "RESERVED") && (
+            <DropdownMenuItem onClick={() => router.push(`/pos?tableId=${table.id}`)}>
+              <Plus className="h-4 w-4" />
+              {t("New order")}
+            </DropdownMenuItem>
+          )}
+          {table.status === "OCCUPIED" && (
+            <>
+              <DropdownMenuItem onClick={() => router.push(`/pos?tableId=${table.id}`)}>
+                <Plus className="h-4 w-4" />
+                {t("Add another round")}
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setBillOpen(true)}>
+                <ClipboardList className="h-4 w-4" />
+                {t("Bill this table")}
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setMergeOpen(true)}>
+                <Merge className="h-4 w-4" />
+                {t("Merge another table's bill here")}
+              </DropdownMenuItem>
+            </>
+          )}
+        </DropdownMenuContent>
+      </DropdownMenu>
+
+      <TableQrDialog table={table} branchId={branchId} open={qrOpen} onOpenChange={setQrOpen} />
+      <MergeTableDialog
+        branchId={branchId}
+        table={table}
+        allTables={allTables}
+        open={mergeOpen}
+        onOpenChange={setMergeOpen}
+      />
+      <BillTableDialog branchId={branchId} table={table} open={billOpen} onOpenChange={setBillOpen} />
+      <TableHistoryDialog branchId={branchId} table={table} open={historyOpen} onOpenChange={setHistoryOpen} />
+    </>
+  );
+}
